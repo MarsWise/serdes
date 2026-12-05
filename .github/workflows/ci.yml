@@ -1,18 +1,7 @@
-name: CI
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-  workflow_dispatch:
-
-permissions:
-  contents: write
-
+name: ci
+on: [push, pull_request, workflow_dispatch]
 jobs:
-  ci:
+  ip:
     uses: Tape-Out/.github/.github/workflows/ip.yml@main
-    with:
-      repo: serdes
-      has_regmap: true
+    permissions:
+      contents: write
