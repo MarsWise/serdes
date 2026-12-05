@@ -1,90 +1,58 @@
 name: serdes
-version: 0.1.0
-spec: '0.1'
+version: 0.2.0
+spec: '0.3'
 kind: ip
-lang: verilog
+lang:
+- bsv
+- bh
 identity:
-  slug: serdes-tapeout
-  display_name: Digital SerDes lane
-  summary: 'An all-digital serial link over two single-ended pins: 8b/10b coding, a receiver that oversamples four times and recovers timing from the data, comma alignment and a PRBS15 checker.'
+  slug: serdes-tapeout-bsv
+  display_name: Parameterized SerDes PCS
+  summary: Parameterized 8b/10b encoder/decoder, K28.5 comma detect, PRBS-7/15 BIST, and RegIf control interface.
   category: interface
   subcategories:
   - serdes
+  - pcs
   ip_family: serdes
-  integration_profile: []
+  integration_profile:
+  - apb4-slave
   maturity: simulated
 contract:
   version: 1
   ctrl:
-    shape: none
-    aw: 32
+    shape: flat
+    aw: 8
     dw: 32
-emit:
-- kind: foreign
-  lang: verilog
-  top: serdes_lane
-  rtl:
-  - hwsrc/serdes_enc8b10b.v
-  - hwsrc/serdes_dec8b10b.v
-  - hwsrc/serdes_tx.v
-  - hwsrc/serdes_rx.v
-  - hwsrc/serdes_prbs.v
-  - hwsrc/serdes_lane.v
-  - hwsrc/serdes_afifo.v
-  - hwsrc/serdes_apb.v
-  clock:
-    port: clk
-  reset:
-    port: rst_n
-    active: low
-    sync: false
-  ports:
-  - endpoint: line
-    kind: physical
-    type: SerdesLine
-    map:
-      tx: tx
-      rx: rx
-  - endpoint: lane
-    kind: physical
-    type: SerdesLane
-    map:
-      loopback: loopback
-      prbsTx: prbs_tx
-      prbsRx: prbs_rx
-      inject: inject
-      clear: clear
-      txData: tx_data
-      txK: tx_k
-      txValid: tx_valid
-      txReady: tx_ready
-      rxData: rx_data
-      rxK: rx_k
-      rxErr: rx_err
-      rxValid: rx_valid
-      aligned: aligned
-      locked: locked
-      nSym: n_sym
-      nCode: n_code
-      nDisp: n_disp
-      nRealign: n_realign
-      nPrbsByte: n_prbs_byte
-      nPrbsErr: n_prbs_err
-  limits:
-  - 线速率是 clk 的四分之一；两端时钟各自独立，频偏靠接收端一拍一拍地跟
-  - 线路是单端的两根脚，没有差分驱动与均衡，只适合板内或短线
-  - K28.5 留给空闲，上层不能拿它当数据；K28.7 会与后面的符号凑出假逗号，也不要用
-tasks:
-  sim:
-    desc: 码表的穷举核对，接收端逐个符号的定向核对，两条通道带频偏、带抖动的对接，带寄存器的通道经总线自环与对接
-    run: bash htest/sim.sh {{out}}
-  mut:
-    desc: 在带寄存器的那一层上逐个埋十处错，每处测试都要红
-    run: bash htest/mut.sh {{out}}
+params:
+  width:
+    type: choice
+    values: [8, 10]
+    default: 10
+    desc: Parallel lane width (10-bit for 8b/10b, 8-bit raw)
+features:
+  prbs:
+    type: bool
+    default: true
+    desc: Enable PRBS-7 / PRBS-15 BIST generator and checker
+  code8b10b:
+    type: bool
+    default: true
+    desc: Enable 8b/10b PCS codec and K28.5 comma detection
 test:
-  upstream:
-  - { name: sim, task: sim, timeout: 600 }
-  - { name: mut, task: mut, timeout: 600 }
-targets:
-  foreign:
-    driver: foreign
+  noarea: [width, prbs, code8b10b]
+emit:
+- kind: bsv
+  package: Serdes
+  module: mkSerdes
+  config_type: SerdesCfg
+  interface: SerdesIfc
+  ctrl: regs
+  pins:
+  - name: pins
+    type: SerdesPins
+    targs: [width]
+- kind: verilog-flat
+  bus: apb4
+deps:
+  hwcore: ^0.1
+  amba: ^0.1

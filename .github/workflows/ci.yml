@@ -1,10 +1,18 @@
-name: ci
-on: [push, pull_request, workflow_dispatch]
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
 jobs:
-  ip:
+  ci:
     uses: Tape-Out/.github/.github/workflows/ip.yml@main
-    permissions:
-      contents: write
     with:
-      # 两个自测台用 iverilog 跑
-      apt: iverilog
+      repo: serdes
+      has_regmap: true
